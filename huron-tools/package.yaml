@@ -1,0 +1,32 @@
+name: huron-tools
+
+dependencies:
+  - huron-compile
+  - base
+  - text
+  - mtl
+  - containers
+  - prettyprinter
+  - prettyprinter-ansi-terminal
+
+default-extensions:
+  - TypeApplications
+  - ViewPatterns
+  - RankNTypes
+  - GADTs
+  - ScopedTypeVariables
+  - DataKinds
+  - LambdaCase
+  - KindSignatures
+
+executables:
+  parse-and-print:
+    source-dirs: parse-and-print
+    main: Main
+    dependencies:
+      - huron-pretty
+      - huron-parse
+      - huron-dialects
+      - bytestring
+      - optparse-applicative
+      - process

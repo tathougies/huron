@@ -1,0 +1,38 @@
+name: huron-pretty
+
+dependencies:
+  - huron-compile
+  - base
+  - text
+  - mtl
+  - transformers
+  - containers
+  - prettyprinter
+  - prettyprinter-ansi-terminal
+
+build-tools:
+  - hspec-discover
+
+default-extensions:
+  - TypeApplications
+  - FlexibleContexts
+  - ViewPatterns
+  - RankNTypes
+  - GADTs
+  - ScopedTypeVariables
+  - DataKinds
+  - LambdaCase
+  - KindSignatures
+  - TypeFamilies
+
+library:
+  exposed-modules:
+    - Huron.Pretty
+
+tests:
+  huron-pretty-tests:
+    main: Main.hs
+    source-dirs: test
+    dependencies:
+      - hspec
+      - huron-pretty

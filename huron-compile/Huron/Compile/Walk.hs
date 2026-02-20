@@ -1,0 +1,189 @@
+{-# LANGUAGE InstanceSigs #-}
+module Huron.Compile.Walk where
+
+--import Huron.Compile.Types
+--
+--import Control.Applicative (Alternative, empty, (<|>), Const (..))
+--import Control.Arrow (second)
+--import Control.Monad (when)
+--import Control.Monad.Fix (MonadFix)
+--import Control.Monad.Identity (runIdentity)
+--import Control.Monad.Reader (runReader, ask, lift)
+--import Control.Monad.State (runState, modify, get, runStateT)
+--import Control.Monad.Trans.Cont
+--
+--import Data.Monoid (Endo(..), Sum (..))
+--import Debug.Trace (traceM, trace)
+--
+--data Walker (dialects :: [DialectKind]) where
+--    Walker :: Located dialects op
+--           -> op (Program dialects) (Atom a b)
+----           -> Layout Producers a
+----           -> Layout Consumers b
+--
+--           -> Walker dialects
+--
+--data NextLocation i o xs where
+--    Inputs :: NextLocation i o i
+--    Outputs :: NextLocation i o o
+--
+--data Path xs x where
+--    Here :: Path x x
+--    Fst :: Path a x -> Path (a, b) x
+--    Snd :: Path b x -> Path (a, b) x
+--
+--data WalkDirection dialects a b dir where
+--    WalkStep :: Program dialects a b -> dir x -> WalkDirection dialects a b dir
+--    WalkDone :: Program dialects a b -> WalkDirection dialects a b dir
+----    WalkForward :: Program dialects a b -> Layout' DirectionL dir b -> WalkDirection dialects a b dir
+--
+--type DirectionL = NormalL
+--
+--data NextStep f g x where
+--    Producer :: f x -> NextStep f g x
+--    Consumer :: g x -> NextStep f g x
+--
+--pathLayout :: Layout' p f x -> Layout' p (Path x) x
+--pathLayout EmptyL = EmptyL
+--pathLayout (CombineL a b) = CombineL (fmapLayout Fst (pathLayout a)) (fmapLayout Snd (pathLayout b))
+--pathLayout (ScalarL a) = ScalarL Huron.Compile.Walk.Here
+--
+--data ProgramHole r hole x where
+--    ProgramHole :: (hole -> r) -> ProgramHole r hole a
+--
+--newtype UnfoldLayout p r b where
+--    UnfoldLayout :: Layout' DirectionL (ProgramHole r (p, UnfoldLayout p r b)) b -> UnfoldLayout p r b
+--
+--newtype Consumers out x where
+--    Consumers :: [out x] -> Consumers out x
+--
+--fmapConsumers :: (forall x. a x -> b x) -> Consumers a x -> Consumers b x
+--fmapConsumers f (Consumers xs) = Consumers (fmap f xs)
+--
+--mergeConsumers :: Consumers a x -> Consumers a x -> Consumers a x
+--mergeConsumers (Consumers a) (Consumers b) = Consumers (a ++ b)
+--
+--emptyConsumers :: Consumers a x
+--emptyConsumers = Consumers []
+--
+--data Walk dialects a' b' where
+--    Walk :: Program dialects a b -> Layout' DirectionL dir a -> InputLayout (Consumers dir) b
+--         -> (WalkDirection dialects a b dir -> Walk dialects a' b')
+--         -> Walk dialects a' b'
+--    WalkComplete :: Program dialects a' b' -> Walk dialects a' b'
+--
+--debugWalk :: KnownDialects dialects => Walk dialects a b -> IO ()
+--debugWalk (WalkComplete {}) = putStrLn "Complete"
+--debugWalk (Walk (AtomP (getDialect -> Dict) op) p c _) = do
+--    putStrLn ("At " ++ show (opName op))
+--    putStrLn "Consumers:"
+--    runStateT (traverseLayout (\x@(Consumers dir) -> do
+--                                 i <- get
+--                                 modify succ
+--                                 lift $ putStrLn ("  " ++ show i ++ ". _") -- ++ show (length dir) ++ " uses")
+--                                 pure x) c) 0
+--    pure ()
+--
+--open :: (forall x. inc x) -> (forall x. out x)
+--     -> DialectSet dialects -> Program dialects a b -> Layout' DirectionL inc a -> InputLayout (Consumers out) b
+--     -> Walk dialects a b
+--open incHere outHere dialects p producers consumers =
+--    let (x, _, _) = walk' incHere outHere (\cur producerDirs consumerDirs -> cont $ \c -> Walk cur producerDirs consumerDirs c) dialects p producers consumers
+--    in runCont x $ \step ->
+--        case step of
+--          WalkStep p _ -> WalkComplete p
+--          WalkDone p -> WalkComplete p
+--
+--walk' :: Monad m
+--      => (forall x. inc x)
+--      -> (forall x. out x)
+--      -> (forall a b dir r. Program dialects a b -> Layout' DirectionL dir a -> InputLayout (Consumers dir) b -> m (WalkDirection dialects a b dir))
+--      -> DialectSet dialects -> Program dialects a b -> Layout' DirectionL inc a -> InputLayout (Consumers out) b -> (m (WalkDirection dialects a b (NextStep inc out)), Layout' DirectionL (Consumers out) a, Layout' DirectionL inc b)
+--walk' incHere outHere director dialects pgm@(AtomP dialect@(getDialectFromSet dialects -> Dict) op) producers consumers =
+--   case opKind op of
+--     Structural structure ->
+--        let ~(rebuild, consumed, produced) = --, ct) =
+----                flip runState 0 $
+--                runIdentity $
+--                structure (\pgm produced consumer -> do
+--                              traceM "GET N"
+--                              let n = 0
+--                              --n <- get
+--                              --modify succ
+--                              traceM ("N " ++ show n)
+--                              let (go, consumedByUs, producedByUs) = walk' (ProducedAtNode n) (ConsumedAtNode n) director dialects pgm
+--                                                                     produced consumer
+--                              pure  ( do
+--                                        dir <- lift go
+--                                        case dir of
+--                                          WalkDone p -> pure p
+--                                          WalkStep p' (Producer (ProducedAtNode n)) -> error "producer here"
+--                                          WalkStep p' (Consumer (ConsumedAtNode n)) -> error ("go to node " ++ show n)
+--                                          WalkStep p' (Consumer {}) -> error "consumer there"
+--                                    , consumedByUs, producedByUs))
+--                          (fmapLayout ProducedInParent producers) (fmapLayout (fmapConsumers ConsumedInParent) consumers)
+--            produced' = fmapLayout (\x -> case x of
+--                                            ProducedAtNode    _ -> incHere
+--                                            ProducedInParent x -> x) produced
+--            consumed' = fmapLayout (\(Consumers xs) ->
+--                                        let (nodes, parent) = foldMap (\x -> case x of
+--                                                                               ConsumedInParent x' -> ([], [x'])
+--                                                                               ConsumedAtNode n -> ([n], [])) xs
+--                                        in Consumers (if null nodes then parent else outHere:parent)) consumed
+--        in (runContT rebuild (\op -> pure (WalkDone (AtomP dialect op))), consumed', produced')
+--     DataFlow transfer ->
+----         trace ("Data flow op " ++ show (opName op)) $
+----         trace ("Consumers " ++ showLayout (\(Consumers xs) -> show (length xs) ++ " nodes at " ++ show (opName op)) consumers) $
+--         let reversed = reverseTransfer emptyConsumers mergeConsumers transfer producers consumers
+--             produced = transfer producers
+--         in (pure (WalkDone pgm), reversed, produced)
+--     Primitive inputs outputs ->
+----         trace ("Consumers " ++ showLayout (\_ -> "X") producers) $
+--         (director pgm (fmapLayout Producer producers) (fmapLayout (fmapConsumers Consumer) consumers),
+--          fmapLayout (const (Consumers [outHere])) producers,
+--          fmapLayout (const incHere) outputs)
+--
+--reverseTransfer :: forall p p' x g a b
+--                 . (forall x. g x) -> (forall x. g x -> g x -> g x)
+--                -> (forall x. Layout' p x a -> Layout' p x b)
+--                -> Layout' p x a -> Layout' p g b -> Layout' p g a
+--reverseTransfer empty smush f inSkel output =
+--    let idLayout = pathLayout inSkel
+--        permute = f idLayout
+--        addToPath :: forall as a. Path a as -> g as -> Layout' p g a -> Layout' p g a
+--        addToPath Huron.Compile.Walk.Here v (ScalarL y) = ScalarL (v `smush` y)
+--        addToPath (Huron.Compile.Walk.Fst p) v (CombineL x y) = CombineL (addToPath p v x) y
+--        addToPath (Huron.Compile.Walk.Snd p) v (CombineL x y) = CombineL x (addToPath p v y)
+--    in appEndo (foldLayout (\(Both pos v) -> Endo (addToPath pos v)) (zipLayouts permute output)) (fmapLayout (const empty) inSkel)
+--
+--data Direction f g x where
+--    Forward  :: f x -> Direction f g x
+--    Backward :: g x -> Direction f g x
+--
+--data ProducerPos f x where
+--    ProducedAtNode :: Int -> ProducerPos f x
+--    ProducedInParent :: f x -> ProducerPos f x
+--
+--data ConsumerPos c f x where
+--    ConsumedAtNode :: c -> ConsumerPos c f x
+--    ConsumedInParent :: f x -> ConsumerPos c f x
+--
+--isConsumedHere :: ConsumerPos c f x -> Bool
+--isConsumedHere ConsumedAtNode {} = True
+--isConsumedHere _ = False
+--
+----deriving instance Functor f => Functor (ConsumerPos c f)
+----
+----instance Applicative f => Applicative (ConsumerPos c f) where
+----    pure x = ConsumedAtNodes [] (pure x)
+----    ConsumedAtNodes fn f <*> ConsumedAtNodes xn x = ConsumedAtNodes (fn ++ xn) (f <*> x)
+----
+----instance Alternative f => Alternative (ConsumerPos c f) where
+----    empty :: Alternative f => ConsumerPos c f a
+----    empty = ConsumedAtNodes [] empty
+----    ConsumedAtNodes an a <|> ConsumedAtNodes bn b = ConsumedAtNodes (an ++ bn) (a <|> b)
+----
+--data StructuralDir f producer consumer x where
+--    GoToNode :: f -> StructuralDir f producer consumer x
+--    GoToParentProducer :: producer x -> StructuralDir f producer consumer x
+--    GoToParentConsumer :: consumer x -> StructuralDir f producer consumer x

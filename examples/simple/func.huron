@@ -1,0 +1,5 @@
+func.module @blah {
+  func.func @test(%x: !arith.i32) {
+    arith.add %x, %x : !arith.i32
+  }
+}

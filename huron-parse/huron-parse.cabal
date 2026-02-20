@@ -1,0 +1,48 @@
+cabal-version: 1.12
+
+-- This file has been generated from package.yaml by hpack version 0.36.0.
+--
+-- see: https://github.com/sol/hpack
+
+name:           huron-parse
+version:        0.0.0
+build-type:     Simple
+
+library
+  exposed-modules:
+      Huron.Parse
+      Huron.Parse.Lex
+      Huron.Parse.Types
+      Huron.Parse.Grammar
+  other-modules:
+      Paths_huron_parse
+  default-extensions:
+      GADTs
+      DataKinds
+      TypeFamilies
+      LambdaCase
+      DerivingStrategies
+      TypeApplications
+      MultiParamTypeClasses
+      GeneralizedNewtypeDeriving
+      ScopedTypeVariables
+      FunctionalDependencies
+      FlexibleInstances
+      FlexibleContexts
+      PolyKinds
+      ConstraintKinds
+      RankNTypes
+      ViewPatterns
+      TypeOperators
+      NamedFieldPuns
+  build-tools:
+      alex
+    , happy
+  build-depends:
+      array
+    , base
+    , bytestring
+    , huron-compile
+    , mtl
+    , text
+  default-language: Haskell2010

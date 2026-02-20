@@ -1,0 +1,41 @@
+cabal-version: 1.12
+
+-- This file has been generated from package.yaml by hpack version 0.39.1.
+--
+-- see: https://github.com/sol/hpack
+
+name:           huron-tools
+version:        0.0.0
+build-type:     Simple
+
+executable parse-and-print
+  main-is: Main.hs
+  other-modules:
+      Paths_huron_tools
+  hs-source-dirs:
+      parse-and-print
+  default-extensions:
+      TypeApplications
+      ViewPatterns
+      RankNTypes
+      GADTs
+      ScopedTypeVariables
+      DataKinds
+      LambdaCase
+      KindSignatures
+  ghc-options: -main-is Main
+  build-depends:
+      base
+    , bytestring
+    , containers
+    , huron-compile
+    , huron-dialects
+    , huron-parse
+    , huron-pretty
+    , mtl
+    , optparse-applicative
+    , prettyprinter
+    , prettyprinter-ansi-terminal
+    , process
+    , text
+  default-language: Haskell2010

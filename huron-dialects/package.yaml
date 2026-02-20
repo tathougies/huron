@@ -1,0 +1,37 @@
+name: huron-dialects
+
+dependencies:
+  - base
+  - huron-compile
+  - huron-parse
+  - huron-pretty
+  - text
+  - prettyprinter
+  - mtl
+
+default-extensions:
+  - DataKinds
+  - GADTs
+  - TypeFamilies
+  - RankNTypes
+  - FlexibleContexts
+  - TypeApplications
+  - ScopedTypeVariables
+  - ViewPatterns
+  - LambdaCase
+
+library:
+  exposed-modules:
+    - Huron.Dialects.Arith
+    - Huron.Dialects.Func
+    - Huron.Dialects.StructuredControlFlow
+
+tests:
+  huron-dialects-tests:
+    main: Main.hs
+    source-dirs: test
+    dependencies:
+      - hspec
+      - huron-dialects
+
+

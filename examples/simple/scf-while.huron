@@ -1,0 +1,7 @@
+%c10 = arith.constant 10 : !arith.i32
+
+scf.while (%x = %c10) : (!arith.i32) -> !arith.i32 {
+  scf.condition(%x:!arith.i32) %x : !arith.i32
+} do (%x) {
+  scf.yield %x : !arith.i32
+}

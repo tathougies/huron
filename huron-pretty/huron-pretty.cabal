@@ -1,0 +1,72 @@
+cabal-version: 1.12
+
+-- This file has been generated from package.yaml by hpack version 0.39.1.
+--
+-- see: https://github.com/sol/hpack
+
+name:           huron-pretty
+version:        0.0.0
+build-type:     Simple
+
+library
+  exposed-modules:
+      Huron.Pretty
+  other-modules:
+      Paths_huron_pretty
+  default-extensions:
+      TypeApplications
+      FlexibleContexts
+      ViewPatterns
+      RankNTypes
+      GADTs
+      ScopedTypeVariables
+      DataKinds
+      LambdaCase
+      KindSignatures
+      TypeFamilies
+  build-tool-depends:
+      hspec-discover:hspec-discover
+  build-depends:
+      base
+    , containers
+    , huron-compile
+    , mtl
+    , prettyprinter
+    , prettyprinter-ansi-terminal
+    , text
+    , transformers
+  default-language: Haskell2010
+
+test-suite huron-pretty-tests
+  type: exitcode-stdio-1.0
+  main-is: Main.hs
+  other-modules:
+      Huron.Pretty.SimpleSpec
+      Paths_huron_pretty
+  hs-source-dirs:
+      test
+  default-extensions:
+      TypeApplications
+      FlexibleContexts
+      ViewPatterns
+      RankNTypes
+      GADTs
+      ScopedTypeVariables
+      DataKinds
+      LambdaCase
+      KindSignatures
+      TypeFamilies
+  build-tool-depends:
+      hspec-discover:hspec-discover
+  build-depends:
+      base
+    , containers
+    , hspec
+    , huron-compile
+    , huron-pretty
+    , mtl
+    , prettyprinter
+    , prettyprinter-ansi-terminal
+    , text
+    , transformers
+  default-language: Haskell2010

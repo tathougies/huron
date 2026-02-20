@@ -1,0 +1,13 @@
+%c0 = arith.constant 0 : !arith.i32
+%c10 = arith.constant 10 : !arith.i32
+%c1 = arith.constant 1 : !arith.i32
+
+scf.for %i = %c0 to %c10 step %c1 {
+  %x = arith.constant 1 : !arith.i32
+}
+
+%a0 = arith.constant 0 : !arith.i32
+scf.for %i = %c0 to %c10 step %c1 iter_args (%a = %a0) -> (!arith.i32) {
+  %x = arith.add %a0, %c1 : !arith.i32
+  scf.yield %x : !arith.i32
+}

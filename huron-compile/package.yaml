@@ -1,0 +1,59 @@
+name: huron-compile
+
+dependencies:
+  - base
+  - text
+  - mtl
+  - transformers
+  - containers
+  - vector
+
+default-extensions:
+  - RecursiveDo
+  - PolyKinds
+  - DataKinds
+  - TypeFamilies
+  - GADTs
+  - ScopedTypeVariables
+  - TypeApplications
+  - FlexibleContexts
+  - FlexibleInstances
+  - MultiParamTypeClasses
+  - GeneralizedNewtypeDeriving
+  - DeriveAnyClass
+  - DerivingStrategies
+  - StandaloneDeriving
+  - TypeOperators
+  - AllowAmbiguousTypes
+  - ConstraintKinds
+  - RankNTypes
+  - DefaultSignatures
+  - LambdaCase
+  - EmptyCase
+  - PatternSynonyms
+  - ViewPatterns
+  - DeriveFunctor
+  - RecursiveDo
+
+library:
+  exposed-modules:
+    - Huron.Compile.Types
+    - Huron.Compile.Symbols
+    - Huron.Compile.Graphviz
+    - Huron.Compile.Usage
+    - Huron.Compile.Analysis
+    - Huron.Compile.Rewrite
+    - Huron.Compile.Builtin
+#    - Huron.Compile.Traverse
+#    - Huron.Compile.Dialects.Func
+#    - Huron.Compile.Dialects.Arith
+
+tests:
+  huron-compile-tests:
+    main: Main.hs
+    source-dirs: test
+    dependencies:
+      - hspec
+      - huron-compile
+
+ghc-options: -O3

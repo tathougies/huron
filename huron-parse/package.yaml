@@ -1,0 +1,40 @@
+name: huron-parse
+
+dependencies:
+  - base
+  - huron-compile
+  - text
+  - bytestring
+  - array
+  - mtl
+
+build-tools:
+  - alex
+  - happy
+
+default-extensions:
+  - GADTs
+  - DataKinds
+  - TypeFamilies
+  - LambdaCase
+  - DerivingStrategies
+  - TypeApplications
+  - MultiParamTypeClasses
+  - GeneralizedNewtypeDeriving
+  - ScopedTypeVariables
+  - FunctionalDependencies
+  - FlexibleInstances
+  - FlexibleContexts
+  - PolyKinds
+  - ConstraintKinds
+  - RankNTypes
+  - ViewPatterns
+  - TypeOperators
+  - NamedFieldPuns
+
+library:
+  exposed-modules:
+    - Huron.Parse
+    - Huron.Parse.Lex
+    - Huron.Parse.Types
+    - Huron.Parse.Grammar

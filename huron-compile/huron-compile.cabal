@@ -1,0 +1,102 @@
+cabal-version: 1.12
+
+-- This file has been generated from package.yaml by hpack version 0.39.1.
+--
+-- see: https://github.com/sol/hpack
+
+name:           huron-compile
+version:        0.0.0
+build-type:     Simple
+
+library
+  exposed-modules:
+      Huron.Compile.Types
+      Huron.Compile.Symbols
+      Huron.Compile.Graphviz
+      Huron.Compile.Usage
+      Huron.Compile.Analysis
+      Huron.Compile.Rewrite
+      Huron.Compile.Builtin
+  other-modules:
+      Paths_huron_compile
+  default-extensions:
+      RecursiveDo
+      PolyKinds
+      DataKinds
+      TypeFamilies
+      GADTs
+      ScopedTypeVariables
+      TypeApplications
+      FlexibleContexts
+      FlexibleInstances
+      MultiParamTypeClasses
+      GeneralizedNewtypeDeriving
+      DeriveAnyClass
+      DerivingStrategies
+      StandaloneDeriving
+      TypeOperators
+      AllowAmbiguousTypes
+      ConstraintKinds
+      RankNTypes
+      DefaultSignatures
+      LambdaCase
+      EmptyCase
+      PatternSynonyms
+      ViewPatterns
+      DeriveFunctor
+      RecursiveDo
+  ghc-options: -O3
+  build-depends:
+      base
+    , containers
+    , mtl
+    , text
+    , transformers
+    , vector
+  default-language: Haskell2010
+
+test-suite huron-compile-tests
+  type: exitcode-stdio-1.0
+  main-is: Main.hs
+  other-modules:
+      Huron.Compile.GraphvizSpec
+      Paths_huron_compile
+  hs-source-dirs:
+      test
+  default-extensions:
+      RecursiveDo
+      PolyKinds
+      DataKinds
+      TypeFamilies
+      GADTs
+      ScopedTypeVariables
+      TypeApplications
+      FlexibleContexts
+      FlexibleInstances
+      MultiParamTypeClasses
+      GeneralizedNewtypeDeriving
+      DeriveAnyClass
+      DerivingStrategies
+      StandaloneDeriving
+      TypeOperators
+      AllowAmbiguousTypes
+      ConstraintKinds
+      RankNTypes
+      DefaultSignatures
+      LambdaCase
+      EmptyCase
+      PatternSynonyms
+      ViewPatterns
+      DeriveFunctor
+      RecursiveDo
+  ghc-options: -O3
+  build-depends:
+      base
+    , containers
+    , hspec
+    , huron-compile
+    , mtl
+    , text
+    , transformers
+    , vector
+  default-language: Haskell2010
