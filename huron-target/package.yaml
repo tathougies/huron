@@ -1,0 +1,23 @@
+name: huron-target
+
+dependencies:
+  - base
+  - huron-compile
+  - text
+
+default-extensions:
+  - GADTs
+  - TypeFamilies
+  - AllowAmbiguousTypes
+  - GeneralizedNewtypeDeriving
+  - DerivingStrategies
+  - RankNTypes
+  - ScopedTypeVariables
+  - TypeApplications
+  - ViewPatterns
+  - GADTs
+  - TypeFamilies
+
+library:
+  exposed-modules:
+    - Huron.Target.Dialect

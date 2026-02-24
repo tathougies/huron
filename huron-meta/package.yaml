@@ -1,0 +1,40 @@
+name: huron-meta
+
+dependencies:
+  - base
+  - array
+  - bytestring
+  - text
+  - mtl
+  - megaparsec
+  - template-haskell
+  - haskell-src-meta
+  - filepath
+
+build-tools:
+  - alex
+
+default-extensions:
+  - TemplateHaskell
+  - LambdaCase
+  - ViewPatterns
+  - DerivingStrategies
+  - GeneralizedNewtypeDeriving
+  - GADTs
+  - StandaloneDeriving
+
+library:
+  exposed-modules:
+    - Huron.Meta.Types
+    - Huron.Meta.Lex
+    - Huron.Meta.Grammar
+    - Huron.Meta.Check
+    - Huron.Meta.HsGen
+    - Huron.Meta.TH
+
+executables:
+  metagen:
+    source-dirs: tools/Metagen
+    main: Main.hs
+    dependencies:
+      - huron-meta

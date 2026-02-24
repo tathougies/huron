@@ -1,0 +1,5 @@
+dialect scf.
+
+[loopCarried: *, constants: *, args: *, index: type, body: index -> loopCarried]
+op for : ((start: index, end: index), (loopCarried, args)) -> args.
+

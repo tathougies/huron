@@ -477,6 +477,7 @@ data OpDescription (op :: DialectKind) pgm a b where
         { opName :: OpName
         , opInputs :: InputLayout (OperandInfo (ProgramDialects pgm)) a
         -- ^ Describes the inputs into the operation
+
         , opCalcOutput ::
             forall f f' m pgm'.
             Monad m => Located (ProgramDialects pgm) op -> Layout f a

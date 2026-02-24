@@ -1,9 +1,16 @@
 index-state: 2025-04-01T00:00:00Z
 packages:
+        huron-meta
+
         huron-compile
         huron-pretty
         huron-parse
         huron-dialects
         huron-tools
+        huron-check
         huron-target
 --        huron-x86
+
+profiling: true
+library-profiling: true
+profiling-detail: late

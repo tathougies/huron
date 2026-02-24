@@ -12,7 +12,6 @@ library
   exposed-modules:
       Huron.Dialects.Arith
       Huron.Dialects.Func
-      Huron.Dialects.Branch
       Huron.Dialects.StructuredControlFlow
   other-modules:
       Paths_huron_dialects
@@ -26,9 +25,9 @@ library
       ScopedTypeVariables
       ViewPatterns
       LambdaCase
-  ghc-options: -O3
   build-depends:
       base
+    , huron-check
     , huron-compile
     , huron-parse
     , huron-pretty
@@ -56,10 +55,10 @@ test-suite huron-dialects-tests
       ScopedTypeVariables
       ViewPatterns
       LambdaCase
-  ghc-options: -O3
   build-depends:
       base
     , hspec
+    , huron-check
     , huron-compile
     , huron-dialects
     , huron-parse

@@ -28,9 +28,11 @@
                   hpack = {};
                   haskell-language-server = {};
                 };
+                modules = [ { enableLibraryProfiling = true; } ];
                 shell.buildInputs = with pkgs; [
                   nixpkgs-fmt
                   graphviz
+                  rocq-core ormolu
                 ];
                 evalSystem = "x86_64-linux";
               };

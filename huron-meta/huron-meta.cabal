@@ -1,0 +1,70 @@
+cabal-version: 1.12
+
+-- This file has been generated from package.yaml by hpack version 0.39.1.
+--
+-- see: https://github.com/sol/hpack
+
+name:           huron-meta
+version:        0.0.0
+build-type:     Simple
+
+library
+  exposed-modules:
+      Huron.Meta.Types
+      Huron.Meta.Lex
+      Huron.Meta.Grammar
+      Huron.Meta.Check
+      Huron.Meta.HsGen
+      Huron.Meta.TH
+  other-modules:
+      Paths_huron_meta
+  default-extensions:
+      TemplateHaskell
+      LambdaCase
+      ViewPatterns
+      DerivingStrategies
+      GeneralizedNewtypeDeriving
+      GADTs
+      StandaloneDeriving
+  build-tools:
+      alex
+  build-depends:
+      array
+    , base
+    , bytestring
+    , filepath
+    , haskell-src-meta
+    , megaparsec
+    , mtl
+    , template-haskell
+    , text
+  default-language: Haskell2010
+
+executable metagen
+  main-is: Main.hs
+  other-modules:
+      Paths_huron_meta
+  hs-source-dirs:
+      tools/Metagen
+  default-extensions:
+      TemplateHaskell
+      LambdaCase
+      ViewPatterns
+      DerivingStrategies
+      GeneralizedNewtypeDeriving
+      GADTs
+      StandaloneDeriving
+  build-tools:
+      alex
+  build-depends:
+      array
+    , base
+    , bytestring
+    , filepath
+    , haskell-src-meta
+    , huron-meta
+    , megaparsec
+    , mtl
+    , template-haskell
+    , text
+  default-language: Haskell2010

@@ -1,0 +1,5 @@
+%% Strong dialects support operating on both sides of a cartesian form
+dialect strong.
+
+%% Apply arrows to both sides of a cartesian form
+[a: *, a': *, b: *, b': *, f: a -> a', g: b -> b'] op bimap: (a, b) -> (a', b').

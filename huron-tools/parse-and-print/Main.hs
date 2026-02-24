@@ -17,7 +17,7 @@ import           System.Exit
 import           System.IO (getContents)
 import           System.Process
 
-data OutputMode = Pretty | Graphviz deriving Show
+data OutputMode = Pretty | Graphviz | Raw deriving Show
 
 data Options
     = Options
@@ -27,6 +27,7 @@ data Options
 
 parser = Options <$> asum [ flag' Graphviz (long "graphviz" <> help "Output .dot format graphviz")
                           , flag' Pretty (long "pretty" <> help "Pretty-print using default pretty printer")
+                          , flag' Raw (long "raw" <> help "Dump output as arrow")
                           , pure Pretty ]
                  <*> optional (strOption (long "run-graphviz" <> help "run graphviz and produce the output file" <> metavar "OUTPUT"))
 
@@ -42,6 +43,7 @@ main = do
          case mode opts of
            Pretty -> -- putStrLn ("Dump: " ++ dumpProgram ds p) >>
                      putStrLn (formatProgramToString p)
+           Raw -> putStrLn (dumpProgram knownDialects p)
            Graphviz -> do
              let gv = renderAsDot ds EmptyL p
              case gvOut opts of

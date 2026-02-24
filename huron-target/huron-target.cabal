@@ -1,0 +1,32 @@
+cabal-version: 1.12
+
+-- This file has been generated from package.yaml by hpack version 0.39.1.
+--
+-- see: https://github.com/sol/hpack
+
+name:           huron-target
+version:        0.0.0
+build-type:     Simple
+
+library
+  exposed-modules:
+      Huron.Target.Dialect
+  other-modules:
+      Paths_huron_target
+  default-extensions:
+      GADTs
+      TypeFamilies
+      AllowAmbiguousTypes
+      GeneralizedNewtypeDeriving
+      DerivingStrategies
+      RankNTypes
+      ScopedTypeVariables
+      TypeApplications
+      ViewPatterns
+      GADTs
+      TypeFamilies
+  build-depends:
+      base
+    , huron-compile
+    , text
+  default-language: Haskell2010

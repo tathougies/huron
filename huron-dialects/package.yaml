@@ -5,6 +5,7 @@ dependencies:
   - huron-compile
   - huron-parse
   - huron-pretty
+  - huron-check
   - text
   - prettyprinter
   - mtl

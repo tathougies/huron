@@ -1,0 +1,30 @@
+dialect arith.
+
+%% Type of int values. These are not part of the 'dialect', but just declarations for the code generator
+nativetype nat
+ | haskell: Int
+ | coq: Nat.
+
+%% This introduces a new type into the type system that is named 'int'
+[n: nat] valuetype int
+ | haskell: Int
+ | coq: Nat $n
+
+ | syntax: "i" : $n .
+
+% Add operation
+[a: type] op add : (x: a, y: a) -> (add: a)
+  | syntax: "add" $x "," $y ":" $a.
+
+% [a: val] reduce add (a, a) k
+%  -> return (result "add" a) k.
+
+%[a: *, b: *, c: *, f: a -> b, g: b -> c] op compose : a -> c.
+%
+%[a: *, b: *, c: *, f: a -> b, g: b -> c]
+%  reduce compose e k
+%    -> f e (g, k).
+%
+%[args: *, consts: *, res: *, cond: (args, const) -> (value condition, res), body: (res, const) -> args]
+%  op while: (args, consts) -> res.
+

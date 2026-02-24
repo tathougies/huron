@@ -1,0 +1,9 @@
+%% The simple dialect containing only the 'id' arrow
+dialect arrow.
+
+%% Read: for any possible cartesian input a, id takes a and produces a
+[a: *] op id: a -> a.
+
+% This is a reduction rule for id, defined over all a.
+% [a: *] reduce id (x: a) k
+%          return (x: a) k.

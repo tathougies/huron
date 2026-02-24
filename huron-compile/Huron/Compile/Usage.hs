@@ -61,8 +61,8 @@ instance Applicative Change where
 
 instance Monad Change where
     Change x dx >>= f =
-        let Change r df = f x
-        in Change r (dx || df)
+        case f x of
+          Change r df -> Change r (dx || df)
 
 class HasUsageAnalysis (d :: DialectKind) where
     customUsageAnalysis :: d (Analyzed (UsageAnalysis ': as) ds) (Atom i o)
@@ -124,7 +124,6 @@ isNeeded ds p o
   | otherwise = case getJoin (foldLayout (\(Const o) -> Join o) o) of
                   Used -> True
                   Unused -> False
-
 
 atomUsageAnalysis :: forall a b ds d xs
                    . DialectSet ds -> Located ds d -> d (Analyzed (UsageAnalysis ': xs) ds) (Atom a b)
@@ -218,6 +217,7 @@ eliminateUnused' ds rewriteDialects input p =
                                                   Broadcasted pre PostUnused post2 -> PR pre RId (PostSndOnly post2)
                                                   Broadcasted pre PostUnused PostUnused -> PR PreEmpty RId PostUnused
                                                   Broadcasted pre post1 post2-> PR pre (RProg (AtomG l BroadcastP)) (postPair post1 post2)
+
                                       Used | Dict <- getDialectFromSet ds l  ->
                                           case opDescription ds d of
                                             OpDescription { opInputs = inputs } | SomePre usagePre <- generateNewInput inputs a ->

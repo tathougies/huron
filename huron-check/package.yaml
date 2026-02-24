@@ -1,0 +1,22 @@
+name: huron-check
+
+dependencies:
+  - base
+  - huron-compile
+  - mtl
+  - lens
+
+default-extensions:
+  - RankNTypes
+  - GADTs
+  - MultiParamTypeClasses
+  - FlexibleInstances
+  - DerivingStrategies
+  - GeneralizedNewtypeDeriving
+  - DataKinds
+  - TypeFamilies
+  - KindSignatures
+
+library:
+  exposed-modules:
+    - Huron.Check.Types

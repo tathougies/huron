@@ -1,0 +1,14 @@
+%% Cartesian operations (i.e, operations that deal with cartesian forms (), (a, b), etc)
+dialect cartesian.
+
+%% Broadcast a value so that it is copied on both sides of a cartesian pair
+[a:*] op broadcast : a -> (a, a).
+
+%% Project the first value out of a pair.
+[a:*,b:*] op fst: (a, b) -> a.
+
+%% Project the second value out of a pair
+[a:*,b:*] op snd: (a, b) -> b.
+
+%% Produce a unit from anything
+[a:*] op empty : a -> ().

@@ -1,0 +1,10 @@
+%% Dialect containing the simple compose function
+dialect compose.
+
+%% Compose two operations together
+[a: *, b: *, c: *, f: a -> b, g: b -> c] op compose : a -> c.
+
+%[a: *, b: *, c: *, d: *, f: a -> b, g: b -> c, h: c -> d]
+%  rewrite compose-assoc-l: compose f (compose g h) -> compose (compose f g) h
+%    | reverse: compose-assoc-r.  % Defines the reverse semantic equality
+

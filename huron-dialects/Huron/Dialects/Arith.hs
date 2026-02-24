@@ -3,6 +3,7 @@
 
 module Huron.Dialects.Arith where
 
+import           Huron.Check.Types
 import           Huron.Compile.Types
 import           Huron.Parse
 import           Huron.Pretty
@@ -67,14 +68,14 @@ instance ArithType IntType where
        pure c'
 
 data Arith pgm a where
-    Add :: Types (ProgramDialects pgm) a -> Arith pgm (Atom (Value a, Value a) (Value a))
-    Sub :: Types (ProgramDialects pgm) a -> Arith pgm (Atom (Value a, Value a) (Value a))
-    Mul :: Types (ProgramDialects pgm) a -> Arith pgm (Atom (Value a, Value a) (Value a))
-    Div :: Types (ProgramDialects pgm) a -> Arith pgm (Atom (Value a, Value a) (Value a))
+    Add      :: Types (ProgramDialects pgm) a -> Arith pgm (Atom (Value a, Value a) (Value a))
+    Sub      :: Types (ProgramDialects pgm) a -> Arith pgm (Atom (Value a, Value a) (Value a))
+    Mul      :: Types (ProgramDialects pgm) a -> Arith pgm (Atom (Value a, Value a) (Value a))
+    Div      :: Types (ProgramDialects pgm) a -> Arith pgm (Atom (Value a, Value a) (Value a))
 
     Constant :: ArithType ty => Types (ProgramDialects pgm) ty -> Constant ty -> Arith pgm (Atom a (Value ty))
 
-    IntT :: IntType -> Arith pgm (Type IntType)
+    IntT     :: IntType -> Arith pgm (Type IntType)
 
 instance PrettyType Arith where
     prettyType (IntT (IntType n)) = "!arith.i" <> fromString (show n)
@@ -195,4 +196,15 @@ binArgs opInfo ty = CombineL (ScalarL (opInfo $ operand "x" ty))
                              (ScalarL (opInfo $ operand "y" ty))
 scalarResult opInfo nm ty = ScalarL (opInfo $ operand nm ty)
 
+
+-- Checks
+
+-- arithTyModel :: TyModel Arith
+-- arithTyModel = tyModel [defType (\f x -> case x of
+--                                            IntT (IntType n) -> IntT <$> f (nat n))]
+
+--arithSemantics :: HasDialect Arith ds => Semantics ds
+--arithSemantics = semantics $ do
+--                   -- Define the value type for IntT
+--                   val VPNat (\n -> ty (IntT . IntType . BitWidth <$> n))
 

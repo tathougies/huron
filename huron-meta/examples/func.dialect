@@ -1,0 +1,13 @@
+dialect func.
+
+nativetype symbol-name
+  | haskell: SymbolName
+  | coq: SymbolName.
+
+%[module-name: symbol-name,
+% defs: fix _] op module.
+
+
+[function-name: symbol-name,
+ args: *, r: *,
+ body: (a, args) -> r] op func.
