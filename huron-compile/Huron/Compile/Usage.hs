@@ -4,20 +4,21 @@ import           Huron.Compile.Analysis
 import           Huron.Compile.Rewrite
 import           Huron.Compile.Types hiding (Compose)
 
-import           Control.Monad (join)
+import           Control.Monad (join, unless, when)
 import           Control.Monad.Identity (runIdentity)
 import           Control.Monad.State (State, runState, get, modify, put)
 
 import           Data.Functor.Compose (Compose(..))
 import           Data.Functor.Const (Const(..))
 import           Data.Functor.Sum (Sum(..))
-import qualified Data.Kind  as K
+import qualified Data.Kind as K
 import           Data.Monoid (Any(..))
 import           Data.Proxy (Proxy(..))
 import           Data.Traversable (forM)
 import           Data.Typeable (pattern Refl, eqT)
 import           Data.Vector (Vector)
 import qualified Data.Vector as V
+import qualified Debug.Trace as Trace
 
 import           GHC.Stack (HasCallStack, prettyCallStack, callStack)
 
@@ -133,33 +134,26 @@ atomUsageAnalysis ds (getDialectFromSet ds -> Dict) p i o =
   let usageAnalysisIface = queryInterface @HasUsageAnalysis (Proxy @d)
       (p', i', o') =
         case usageAnalysisIface of
-          Just Dict -> customUsageAnalysis p i o
+          Just Dict -> let (p', i', o') = customUsageAnalysis p i o
+                       in (Just p', i', o')
 
           Nothing
             -- Unrealized casts always consume the entire input
-            | Just Refl <- eqT @d @BuiltinP, UnrealizedConversionCast into <- p -> (UnrealizedConversionCast (translateTypeLayout into), fmapLayout (\_ -> Const Used) i, o)
+            | Just Refl <- eqT @d @BuiltinP, UnrealizedConversionCast into <- p -> (Nothing, fmapLayout (\_ -> Const Used) i, o)
             | otherwise ->
                 case opDescription ds p of
-                  OpDescription { opInputs = inputs } -> (fmapProgram id (\p@(Analyzed (AddAnalysis u _) _) -> AnnotateProgram u p) p, usageFromInputSig inputs i, o)
+                  OpDescription { opInputs = inputs } -> (Nothing, usageFromInputSig inputs i, o)
 
       iChange = if isNeeded ds p o
                 then getChange (joinLayout i i')
                 else i
---        let isSomeUsed = case getJoin (foldLayout (\(Const u) -> Join u) o') of
---                           Used   -> True
---                           Unused -> False
---
---            used = case usageAnalysisIface of
---                     Just Dict -> isSomeUsed || propagateInputUsages p
---                     Nothing   -> isSomeUsed
---        in if used then joinLayout i i' else NoChange i
 
       detectChange :: forall a b. AnnotatedProgram UsageAnalysis (Analyzed (UsageAnalysis ': xs) ds) a b -> Change (Analyzed (UsageAnalysis ': xs) ds a b)
       detectChange (AnnotateProgram (DataFlowAnalysis newInput newOutput)
                                      (Analyzed (AddAnalysis (DataFlowAnalysis oldInput oldOutput) as) pgm)) =
         (\input' output' -> Analyzed (AddAnalysis (DataFlowAnalysis input' output') as) pgm) <$> joinLayout oldInput newInput <*> joinLayout oldOutput newOutput
 
-  in (,,) <$> opPrograms pure detectChange p' <*> joinLayout iChange i <*> joinLayout o o'
+  in (,,) <$> case p' of { Nothing -> pure p; Just p' -> opPrograms pure detectChange p' } <*> joinLayout iChange i <*> joinLayout o o'
 
 usageAnalysis :: forall ds xs a b. DialectSet ds -> Layout (Typed (Program ds)) a -> Analyzed xs ds a b -> Analyzed (UsageAnalysis ': xs) ds a b
 usageAnalysis ds input p = p'
@@ -201,7 +195,7 @@ eliminateBimapUnused (CombineL i1 i2) (CombineL a1 a2) (CombineL b1 b2) =
 
 eliminateUnused' :: forall a b ds. DialectSet ds -> RewriteDialects ds -> Layout (Typed (Program ds)) a -> Program ds a b -> Program ds a b
 eliminateUnused' ds rewriteDialects input p =
-  let p' = usageAnalysis ds input (startAnalysis ds p)
+  let p' = {-# SCC  eliminateUnusedp' #-} usageAnalysis ds input (startAnalysis ds p)
 
       p'' :: Analyzed '[ConstProgram ds Usage, UsageAnalysis] ds a b
       p'' = extendAnalysisWithAtom ds (\d (DataFlowAnalysis _ o) -> ConstProgram (if isNeeded ds d o then Used else Unused)) p'
@@ -228,7 +222,7 @@ eliminateUnused' ds rewriteDialects input p =
                                       Unused -> trace ("Mark unused " ++ dumpProgram ds p) $ PR PreEmpty RId PostUnused) p''
 
       p'''' = resolveRewritten "eliminateUnused'" rewriteDialects $
-              rewrite' ds rewriteDialects p'''
+              rewrite' ds rewriteDialects ({-# SCC eliminateUnusedp''' #-} p''')
 
 --                                           RP pre (RProg (AtomP l p)) post ->
 --                               case c of
@@ -290,22 +284,26 @@ type DFValue a o ds =  Both (Const o) (ValueSrc a ds)
 analyzeDataFlow :: forall o ds xs a b
                  . JoinLattice o
                 => DialectSet ds
-                -> (forall d a b. Located ds d -> d (Analyzed (DataFlowAnalysis o ': xs) ds) (Atom a b) ->
-                                  Layout (Const o) a -> Layout (Const o) b -> Change (d (Analyzed (DataFlowAnalysis o ': xs) ds) (Atom a b), Layout (Const o) a, Layout (Const o) b))
+                -> (forall d a b. Located ds d -> d (Analyzed (DataFlowAnalysis o ': InputMap ': xs) ds) (Atom a b) ->
+                                  Layout (Const o) a -> Layout (Const o) b -> Change (d (Analyzed (DataFlowAnalysis o ': InputMap ': xs) ds) (Atom a b), Layout (Const o) a, Layout (Const o) b))
                 -> Layout (Const o) a -> Layout (Const o) b -> Analyzed xs ds a b
                 -> (Analyzed (DataFlowAnalysis o ': xs) ds a b, Layout (Const o) a, Layout (Const o) b)
-analyzeDataFlow ds f i o p = analyzeDataFlow' ds f id id i o (assignBottoms ds i p)
+analyzeDataFlow ds f i o p =
+    let (p', i', o') = analyzeDataFlow' ds f id id i o (assignBottoms ds i p)
+    in (fmapAnalyses ds (\(AddAnalysis df (AddAnalysis _ a)) -> AddAnalysis df a) p', i', o')
 
 analyzeDataFlowBackward :: forall o ds xs a b
                          . JoinLattice o
                         => DialectSet ds
-                        -> (forall d a b. Located ds d -> d (Analyzed (DataFlowAnalysis o ': xs) ds) (Atom a b) ->
-                                          Layout (Const o) a -> Layout (Const o) b -> Change (d (Analyzed (DataFlowAnalysis o ': xs) ds) (Atom a b), Layout (Const o) a, Layout (Const o) b))
+                        -> (forall d a b. Located ds d -> d (Analyzed (DataFlowAnalysis o ': InputMap ': xs) ds) (Atom a b) ->
+                                          Layout (Const o) a -> Layout (Const o) b -> Change (d (Analyzed (DataFlowAnalysis o ': InputMap ': xs) ds) (Atom a b), Layout (Const o) a, Layout (Const o) b))
                         -> Layout (Const o) a -> Layout (Const o) b -> Analyzed xs ds a b
                         -> (Analyzed (DataFlowAnalysis o ': xs) ds a b, Layout (Const o) a, Layout (Const o) b)
-analyzeDataFlowBackward ds f i o p = analyzeDataFlow' ds f (fmapLayout (\_ -> Const bottom)) id i o (assignBottoms ds i p)
+analyzeDataFlowBackward ds f i o p =
+    let (p', i', o') = analyzeDataFlow' ds f (fmapLayout (\_ -> Const bottom)) id i o (assignBottoms ds i p)
+    in (fmapAnalyses ds (\(AddAnalysis df (AddAnalysis _ a)) -> AddAnalysis df a) p', i', o')
 
-buildInitialTracker :: forall a o ds xs b. JoinLattice o => DialectSet ds -> Layout (Const o) a -> Analyzed (DataFlowAnalysis o ': xs) ds a b -> InputTracker a o
+buildInitialTracker :: forall a o ds xs b. JoinLattice o => DialectSet ds -> Layout (Const o) a -> Analyzed (DataFlowAnalysis o ': InputMap ': xs) ds a b -> InputTracker a o
 buildInitialTracker ds i (Analyzed _ (AtomG d@(getDialectFromSet ds -> Dict) p)) = t
     where
       (_, t) = runState go (InputTracker i mempty mempty)
@@ -329,14 +327,16 @@ buildInitialTracker ds i (Analyzed _ (AtomG d@(getDialectFromSet ds -> Dict) p))
                                                                        let skel = programOutputSkeleton ds l (\OperandInfo {} -> Const bottom) p'
                                                                        in addProgram skel >> pure (p', skel)}) p
 
+data InputMap a b = InputMap (Layout (DatumLoc a) a) (Layout (DatumLoc b) b)
+
 analyzeDataFlow' :: forall o ds xs a b
                   . JoinLattice o
                  => DialectSet ds
-                 -> (forall d a b. Located ds d -> d (Analyzed (DataFlowAnalysis o ': xs) ds) (Atom a b) ->
-                                   Layout (Const o) a -> Layout (Const o) b -> Change (d (Analyzed (DataFlowAnalysis o ': xs) ds) (Atom a b), Layout (Const o) a, Layout (Const o) b))
+                 -> (forall d a b. Located ds d -> d (Analyzed (DataFlowAnalysis o ': InputMap ': xs) ds) (Atom a b) ->
+                                   Layout (Const o) a -> Layout (Const o) b -> Change (d (Analyzed (DataFlowAnalysis o ': InputMap ': xs) ds) (Atom a b), Layout (Const o) a, Layout (Const o) b))
                  -> (forall a. Layout (Const o) a -> Layout (Const o) a) -> (forall a. Layout (Const o) a -> Layout (Const o) a)
-                 -> Layout (Const o) a -> Layout (Const o) b -> Analyzed (DataFlowAnalysis o ': xs) ds a b
-                 -> (Analyzed (DataFlowAnalysis o ': xs) ds a b, Layout (Const o) a, Layout (Const o) b)
+                 -> Layout (Const o) a -> Layout (Const o) b -> Analyzed (DataFlowAnalysis o ': InputMap ': xs) ds a b
+                 -> (Analyzed (DataFlowAnalysis o ': InputMap ': xs) ds a b, Layout (Const o) a, Layout (Const o) b)
 analyzeDataFlow' ds f transferIn transferOut i o p =
     (finalP, finalI, finalO)
   where
@@ -348,53 +348,53 @@ analyzeDataFlow' ds f transferIn transferOut i o p =
             DataFlowAnalysis i'' o'' = getTopAnalysis p'
         in final
 
-    iterate :: (Analyzed (DataFlowAnalysis o ': xs) ds a b, InputTracker a o, Layout (Const o) a, Layout (Const o) b) -> Change (Analyzed (DataFlowAnalysis o ': xs) ds a b, InputTracker a o, Layout (Const o) a, Layout (Const o) b)
-    iterate (p, t, i, o) = do
+    iterate :: (Analyzed (DataFlowAnalysis o ': InputMap ': xs) ds a b, InputTracker a o, Layout (Const o) a, Layout (Const o) b) -> Change (Analyzed (DataFlowAnalysis o ': InputMap ': xs) ds a b, InputTracker a o, Layout (Const o) a, Layout (Const o) b)
+    iterate (p, t, i, o) = {-# SCC "analyzeDataFlow/iterate" #-} do
       (p', t', i', o') <- analyze p t i o
       i'' <- joinLayout i' i
       o'' <- joinLayout o' o
       pure (p', t', i'', o'')
 
-    analyze :: Analyzed (DataFlowAnalysis o ': xs) ds a b -> InputTracker a o -> Layout (Const o) a -> Layout (Const o) b
-            -> Change (Analyzed (DataFlowAnalysis o ': xs) ds a b, InputTracker a o, Layout (Const o) a, Layout (Const o) b)
-    analyze p@(Analyzed (AddAnalysis (DataFlowAnalysis curIn curOut) as) pgm@(AtomG (d@(getDialectFromSet ds -> Dict) :: Located ds d) x)) t@(InputTracker _ ps rs) i o = do
-      nextOut <- joinLayout o curOut
-      nextIn  <- joinLayout i curIn
+    analyze :: Analyzed (DataFlowAnalysis o ': InputMap ': xs) ds a b -> InputTracker a o -> Layout (Const o) a -> Layout (Const o) b
+            -> Change (Analyzed (DataFlowAnalysis o ': InputMap ': xs) ds a b, InputTracker a o, Layout (Const o) a, Layout (Const o) b)
+    analyze p@(Analyzed (AddAnalysis (DataFlowAnalysis curIn curOut) as@(AddAnalysis inputLocs@(InputMap inputLocs' _) _)) pgm@(AtomG (d@(getDialectFromSet ds -> Dict) :: Located ds d) x)) t@(InputTracker _ ps rs) i o = do
+      nextOut <- joinLayout (getChange (joinLayout o curOut)) curOut
+      nextIn  <- joinLayout (getChange (joinLayout i curIn)) curIn
 
       (x', nextIn', nextOut') <- f d x nextIn nextOut
       case opDescription ds x' of
           OpDescription { opCalcOutput = calcOutput } -> do
-            let inputMap = zipLayouts i (fmapLayout FromInput (mkInputMap i))
+            let inputMap = zipLayouts i (fmapLayout FromInput inputLocs')
 
                 mkResult :: forall x. ResultInfo ds x -> DFTracker a o (DFValue a o ds x)
                 mkResult i@OperandInfo {} = do
                   (r, p, t) <- get
                   put (r + 1, p, t)
-                  pure (Both (Const (rs V.! r)) (FromResult r))
+                  pure (Both (Const (rs `V.unsafeIndex` r)) (FromResult r))
 
                 joinInput :: DatumLoc a x -> o -> DFTracker a o ()
-                joinInput loc o = do
+                joinInput loc o = {-# SCC joinInput #-} do
                   (r, p, InputTracker t ps rs) <- get
                   put (r, p, InputTracker (runIdentity (datum loc (\(Const c) -> pure $ Const (getChange (joinL c o))) t)) ps rs)
 
                 joinResult :: Int -> o -> DFTracker a o ()
-                joinResult i o = do
+                joinResult i o = {-# SCC joinResult #-} do
                   (r, p, InputTracker t ps rs) <- get
-                  let o' = getChange (joinL (rs V.! i) o)
+                  let o' = getChange (joinL (rs `V.unsafeIndex` i) o)
                   put (r, p, InputTracker t ps (rs V.// [(i, o')]))
 
                 joinProgram :: Int -> DatumLoc someOut x -> o -> DFTracker a o ()
-                joinProgram i l o = do
+                joinProgram i l o = {-# SCC joinProgram #-} do
                   (r, p, InputTracker t ps rs) <- get
-                  let p' = case ps V.! i of
+                  let p' = case ps `V.unsafeIndex` i of
                              SomeLayout pLay -> SomeLayout (modifyAtLocPartial pLay l (\(Const old) -> Const $ getChange (joinL old o)))
                       ps' = ps V.// [(i, p')]
                   put (r, p, InputTracker t ps' rs)
 
---                joinProgram :: Int -> 
 
                 backpermute :: forall x. Layout (ValueSrc a ds) x -> Layout (Const o) x -> DFTracker a o ()
                 backpermute inputSrcs oldInput =
+                    {-# SCC backpermute #-}
                     traverseLayout_ (\(Both (Const old) src) ->
                                      -- Place 'old' at 'src', which could be the input (InL ..) or (InR ...)
                                      case src of
@@ -411,7 +411,7 @@ analyzeDataFlow' ds f transferIn transferOut i o p =
                           Nothing -> error "Bad reference"
                           Just p'' -> p''
 
-                xRecurse :: d (GetProgramStructure' (Analyzed (DataFlowAnalysis o ': xs) ds) (DFTracker a o) (DFValue a o ds)) (Atom a b)
+                xRecurse :: d (GetProgramStructure' (Analyzed (DataFlowAnalysis o ': InputMap ': xs) ds) (DFTracker a o) (DFValue a o ds)) (Atom a b)
                 xRecurse = fmapProgram id (\pgm -> GetProgramStructure { initialProgram = pgm
                                                                        , transfer = \pgm' input -> do
                                                                                       (r, p, t) <- get
@@ -421,14 +421,25 @@ analyzeDataFlow' ds f transferIn transferOut i o p =
                                                                                       -- The input contains the source of each datum, whether it be from our own inputs, or the output of a program.
                                                                                       -- These locations need to be 'joined' with the input noted for pgm'. This propagates changes up
 
-                                                                                      let DataFlowAnalysis oldInput _ = getTopAnalysis pgm'
+                                                                                      let DataFlowAnalysis oldInput oldOutput = getTopAnalysis pgm'
+                                                                                          InputMap _ outputLocs' = headAnalysis (popAnalysis (analyses pgm'))
+                                                                                          inInput = transferIn (fmapLayout fst1 input)
+                                                                                          inOutput = transferOut out
 
                                                                                       -- Lookup the output for program p
-                                                                                      let out = lookupOutput programNumber (programOutputSkeleton ds (fmapLayout (\_ -> Const ()) input) (\_ -> Const ()) pgm')
-                                                                                          (pgm'', input', output') = analyzeDataFlow' ds f transferIn transferOut (transferIn (fmapLayout fst1 input) )(transferOut out) pgm'
+                                                                                          out = lookupOutput programNumber (programOutputSkeleton ds (fmapLayout (\_ -> Const ()) input) (\_ -> Const ()) pgm')
+
+                                                                                          nextInput = getChange (joinLayout oldInput inInput)
+                                                                                          nextOutput = getChange (joinLayout oldOutput inOutput)
+
+                                                                                          needsRerun = changed (joinLayout nextInput oldInput) || changed (joinLayout nextOutput oldOutput)
+
+                                                                                          (pgm'', input', output') = analyzeDataFlow' ds f transferIn transferOut nextInput nextOutput pgm'
 
                                                                                           output'' = fmapLayout (\(Both loc o) -> Both o (FromProgram p loc))
-                                                                                                       (zipLayouts (mkInputMap output') output')
+                                                                                                       (zipLayouts outputLocs' output')
+
+--                                                                                      when needsRerun (Trace.traceM ("Next input: " ++ showUsage nextInput ++ " old input: " ++ showUsage oldInput ++ "   next output: " ++ showUsage nextOutput ++ "  old output: " ++ showUsage oldOutput))
 
                                                                                       backpermute (fmapLayout snd1 input) input'
 
@@ -445,7 +456,7 @@ analyzeDataFlow' ds f transferIn transferOut i o p =
             t''@(InputTracker nextIn'' _ _) <- joinInputTracker t t'
             pure (Analyzed (AddAnalysis (DataFlowAnalysis nextIn'' nextOut'') as) (AtomG d x''), t'', nextIn'', nextOut'')
 
-assignBottoms :: JoinLattice o => DialectSet ds -> Layout (Const o) a -> Analyzed xs ds a b -> Analyzed (DataFlowAnalysis o ': xs) ds a b
+assignBottoms :: JoinLattice o => DialectSet ds -> Layout (Const o) a -> Analyzed xs ds a b -> Analyzed (DataFlowAnalysis o ': InputMap ': xs) ds a b
 assignBottoms ds i a@(Analyzed as (AtomG d@(getDialectFromSet ds -> Dict) x)) =
   case opDescription ds x of
     OpDescription { opCalcOutput = getOutput } ->
@@ -455,7 +466,7 @@ assignBottoms ds i a@(Analyzed as (AtomG d@(getDialectFromSet ds -> Dict) x)) =
                                                                 , transfer = \p l ->
                                                                              case assignBottoms ds l p of
                                                                                p'@(Analyzed (AddAnalysis (DataFlowAnalysis _ o) _) _) -> pure (p', o)}) x)
-      in Analyzed (AddAnalysis (DataFlowAnalysis i o') as) (AtomG d p')
+      in Analyzed (AddAnalysis (DataFlowAnalysis i o') (AddAnalysis (InputMap (mkInputMap i) (mkInputMap o')) as)) (AtomG d p')
 --      let o = propagateInput ds (fmapLayout (\_ -> Const ()) i) a
 --          i' = fmapLayout (\_ -> Const bottom) i
 --          o' = fmapLayout (\_ -> Const bottom) o
@@ -467,40 +478,39 @@ showValueSrc (FromInput i) = "[input " ++ show i ++ "]"
 showValueSrc (FromResult i) = "[result " ++ show i ++ "]"
 showValueSrc (FromProgram i l) = "[program " ++ show i ++ " " ++ show l ++ "]"
 
--- | Given a program and an input layout skeleton, find the points in the output layout that preserve the input.
-getInputMap :: forall pgm a b f
-             . GenericProgram pgm => DialectSet (ProgramDialects pgm) -> Layout f a
-            -> pgm a b -> Layout (Compose [] (DatumLoc b)) a
-getInputMap ds input pgm =
-  let inputMap = fmapLayout (Compose . Just) (mkInputMap input)
-      propagateInputs :: forall x y. Layout (Compose Maybe (DatumLoc x)) x -> pgm x y -> Layout (Compose Maybe (DatumLoc x)) y
-      propagateInputs inputMap (viewAtom -> AtomG d@(getDialectFromSet ds -> Dict) x) =
-        case opDescription ds x of
-          OpDescription { opCalcOutput = calcOutput } ->
-            let (_, l) = runIdentity (calcOutput d inputMap id (\_ -> pure (Compose Nothing)) $
-                                      fmapProgram id
-                                        (\pgm -> GetProgramStructure { initialProgram = pgm
-                                                                     , transfer = \pgm inLay ->
-                                                                                  let inputMap' = fmapLayout (Compose . Just) (mkInputMap inLay)
-                                                                                      l' = propagateInputs inputMap' pgm
-                                                                                  in pure (pgm, fmapLayout (\(Compose x) -> Compose . join . fmap getCompose $ fmap (flip getDatum inLay) x) l') })
-                                        x)
-            in l
-
-      output' = propagateInputs inputMap pgm
-      res = fmapLayout (\_ -> Compose []) input
-
-      outputMap' = mkInputMap output'
-
-      (_, res') = runState (traverseLayout (\(Both bLoc (Compose maLoc)) ->
-                                                case maLoc of
-                                                  Nothing -> pure (Const ())
-                                                  Just aLoc -> do
-                                                    modify $ \res -> modifyAtDatum aLoc res $ \(Compose xs) -> Compose (bLoc:xs)
-                                                    pure (Const ())
-                                           ) (zipLayouts outputMap' output')
-                           ) res
-  in res'
+---- | Given a program and an input layout skeleton, find the points in the output layout that preserve the input.
+--getInputMap :: forall pgm a b f
+--             . GenericProgram pgm => DialectSet (ProgramDialects pgm) -> Layout f a
+--            -> pgm a b -> Layout (Compose [] (DatumLoc b)) a
+--getInputMap ds input pgm =
+--  let inputMap = fmapLayout (Compose . Just) (mkInputMap input)
+--      propagateInputs :: forall x y. Layout (Compose Maybe (DatumLoc x)) x -> pgm x y -> Layout (Compose Maybe (DatumLoc x)) y
+--      propagateInputs inputMap (viewAtom -> AtomG d@(getDialectFromSet ds -> Dict) x) =
+--        case opDescription ds x of
+--          OpDescription { opCalcOutput = calcOutput } ->
+--            let (_, l) = runIdentity (calcOutput d inputMap id (\_ -> pure (Compose Nothing)) $
+--                                      fmapProgram id
+--                                        (\pgm -> GetProgramStructure { initialProgram = pgm
+--                                                                     , transfer = \pgm inLay ->
+--                                                                                  let inputMap' = fmapLayout (Compose . Just) (mkInputMap inLay)
+--                                                                                      l' = propagateInputs inputMap' pgm
+--                                                                                  in pure (pgm, fmapLayout (\(Compose x) -> Compose . join . fmap getCompose $ fmap (flip getDatum inLay) x) l') })
+--                                        x)
+--            in l
+--
+--      output' = propagateInputs inputMap pgm
+--      res = fmapLayout (\_ -> Compose []) input
+--
+--      outputMap' = mkInputMap output'
+--
+--      (_, res') = runState (traverseLayout_ (\(Both bLoc (Compose maLoc)) ->
+--                                                case maLoc of
+--                                                  Nothing -> pure ()
+--                                                  Just aLoc -> do
+--                                                    modify $ \res -> modifyAtDatum aLoc res $ \(Compose xs) -> Compose (bLoc:xs)
+--                                           ) (zipLayouts outputMap' output')
+--                           ) res
+--  in res'
 --         let
 --                       (_, output') = runIdentity (calcOutput d inputMap (\_ -> pure (Compose Nothing)) (fmapProgram id (\pgm -> GetProgramStructure { initialProgram = pgm
 --                                                                                                                                           , transfer = \pgm inLay -> do

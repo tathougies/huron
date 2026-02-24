@@ -7,12 +7,14 @@ dependencies:
   - transformers
   - containers
   - vector
+  - huron-meta
 
 default-extensions:
   - RecursiveDo
   - PolyKinds
   - DataKinds
   - TypeFamilies
+  - TemplateHaskell
   - GADTs
   - ScopedTypeVariables
   - TypeApplications

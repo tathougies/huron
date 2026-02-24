@@ -4,10 +4,12 @@ nativetype symbol-name
   | haskell: SymbolName
   | coq: SymbolName.
 
-%[module-name: symbol-name,
-% defs: fix _] op module.
+[args: *, r: *] valuetype func.
+
+[module-name: symbol-name,
+ defs: symbols] op module : constants -> module defs.
 
 
 [function-name: symbol-name,
- args: *, r: *,
- body: (a, args) -> r] op func.
+ constants: * args: *, r: *,
+ body: (constants, args) -> r] op func : constants -> func args r.

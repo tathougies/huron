@@ -24,6 +24,7 @@ library
       PolyKinds
       DataKinds
       TypeFamilies
+      TemplateHaskell
       GADTs
       ScopedTypeVariables
       TypeApplications
@@ -49,6 +50,7 @@ library
   build-depends:
       base
     , containers
+    , huron-meta
     , mtl
     , text
     , transformers
@@ -68,6 +70,7 @@ test-suite huron-compile-tests
       PolyKinds
       DataKinds
       TypeFamilies
+      TemplateHaskell
       GADTs
       ScopedTypeVariables
       TypeApplications
@@ -95,6 +98,7 @@ test-suite huron-compile-tests
     , containers
     , hspec
     , huron-compile
+    , huron-meta
     , mtl
     , text
     , transformers

@@ -1,7 +1,8 @@
-module Huron.Meta.TH where
+module Huron.Meta.TH ( importDialect, module Huron.Meta.HsGen ) where
 
 import           Huron.Meta.Check
 import           Huron.Meta.Grammar
+import           Huron.Meta.HsGen
 
 import           Control.Monad.IO.Class (liftIO)
 

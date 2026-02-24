@@ -174,7 +174,7 @@ declDialect rd = do
 
                -- TODO typeSubtypes
 
-               , FunD (mkName "matchDialectTypes") [Clause [VarP a, VarP b] (NormalB (CaseE (TupE [Just $ VarE a, Just $ VarE b]) (tyMatchClauses ++ eqCatchAll))) []]
+               , FunD (mkName "matchDialectType") [Clause [VarP a, VarP b] (NormalB (CaseE (TupE [Just $ VarE a, Just $ VarE b]) (tyMatchClauses ++ eqCatchAll))) []]
 
                  -- opDescription has to 
                , FunD (mkName "opDescription") [Clause [VarP op] (NormalB (CaseE (VarE op) descClauses)) []]

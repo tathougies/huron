@@ -67,6 +67,10 @@ extendAnalysis :: DialectSet ds -> (forall i o. a i o -> a' i o)
                -> Analyzed (a ': as) ds x y -> Analyzed (a' ': a ': as) ds x y
 extendAnalysis ds f a = runIdentity (extendAnalysisM ds (pure . f) a)
 
+fmapAnalyses :: DialectSet ds -> (forall i o. AnalysisSet as i o -> AnalysisSet as' i o) -> Analyzed as ds i o -> Analyzed as' ds i o
+fmapAnalyses ds f (Analyzed as (AtomG d@(getDialectFromSet ds -> Dict) p)) =
+    Analyzed (f as) (AtomG d (fmapProgram id (fmapAnalyses ds f) p))
+
 traverseAnalysisWithAtom
   :: Applicative m
   => DialectSet ds -> (forall i o (d :: DialectKind). Dialect d => d (Analyzed (a ': as) ds) (Atom i o) -> a i o -> m (a' i o))
@@ -102,3 +106,15 @@ annotateProgTypes inputType ds =
 
 getTopAnalysis :: Analyzed (a ': as) ds x y -> a x y
 getTopAnalysis (Analyzed (AddAnalysis a _) _) = a
+
+analyses :: Analyzed as ds x y -> AnalysisSet as x y
+analyses (Analyzed as _) = as
+
+popAnalysis :: AnalysisSet (a ': as) x y -> AnalysisSet as x y
+popAnalysis (AddAnalysis _ as) = as
+
+headAnalysis :: AnalysisSet (a ': as) x y -> a x y
+headAnalysis (AddAnalysis a _) = a
+
+retractAnalysis :: DialectSet ds -> Analyzed (a ': as) ds x y -> Analyzed as ds x y
+retractAnalysis ds = cataProgram ds id (\old d a -> Analyzed (popAnalysis (analyses old)) (AtomG d a))

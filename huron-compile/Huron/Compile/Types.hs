@@ -11,6 +11,7 @@ import           Control.Monad.Cont (runCont, cont)
 import           Control.Monad.Fix (MonadFix)
 import           Control.Monad.Identity (runIdentity)
 import           Control.Monad.Reader (MonadReader, ask)
+import           Control.Monad.State (State, runState, state)
 import           Control.Monad.Writer (Writer, runWriter, tell, execWriter)
 
 import qualified Data.Functor.Compose as F
@@ -408,6 +409,7 @@ fst1 (Both x _) = x
 snd1 :: Both f g a -> g a
 snd1 (Both _ y) = y
 
+{-# INLINE zipLayouts #-}
 zipLayouts :: XL p ~ F.Compose (Const Void) => Layout' p f a -> Layout' p g a -> Layout' p (Both f g) a
 --zipLayouts IgnoreL _ = IgnoreL
 --zipLayouts _ IgnoreL = IgnoreL
@@ -433,20 +435,29 @@ mkInputLayout EmptyL = EmptyL
 mkInputLayout (ScalarL x) = ScalarL x
 mkInputLayout (CombineL a b) = CombineL (mkInputLayout a) (mkInputLayout b)
 
+{-# INLINE fmapLayout #-}
 fmapLayout :: (forall a. f a -> g a) -> Layout' p f a -> Layout' p g a
 fmapLayout f x = runIdentity (traverseLayout (pure Prelude.. f) x)
 
 inlLayout :: Layout' p f a -> Layout' p (Sum f f') a
 inlLayout = fmapLayout InL
 
+{-# INLINE traverseLayout #-}
 traverseLayout :: Applicative m => (forall a. f a -> m (g a)) -> Layout' p f a -> m (Layout' p g a)
 traverseLayout _ EmptyL = pure EmptyL
 traverseLayout f (ScalarL x) = ScalarL <$> f x
 traverseLayout f (CombineL a b) = CombineL <$> traverseLayout f a <*> traverseLayout f b
 
-foldLayout :: Monoid m => (forall a. f a -> m) -> Layout' p f a -> m
-foldLayout f l = snd $ runWriter (traverseLayout (\x -> tell (f x) >> pure x) l)
+--foldLayout :: Monoid m => (forall a. f a -> m) -> Layout' p f a -> m
+--foldLayout f l = snd $ runState (traverseLayout (\x -> state (\s -> (x, s <> f x))) l) mempty
 
+{-# INLINE foldLayout #-}
+foldLayout :: Monoid m => (forall a. f a -> m) -> Layout' p f a -> m
+foldLayout _ EmptyL = mempty
+foldLayout f (ScalarL x) = f x
+foldLayout f (CombineL a b) = foldLayout f a <> foldLayout f b
+
+{-# INLINE traverseLayout_ #-}
 traverseLayout_ :: Applicative m => (forall a. f a -> m ()) -> Layout' p f a -> m ()
 traverseLayout_ f = getAp Prelude.. foldLayout (Ap Prelude.. f)
 
